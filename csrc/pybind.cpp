@@ -13,6 +13,8 @@ PYBIND11_MODULE(c_ops, m) {
   m.def("multi_layer_kv_transfer", &multi_layer_kv_transfer);
   m.def("multi_layer_kv_transfer_unilateral",
         &multi_layer_kv_transfer_unilateral);
+  m.def("multi_layer_kv_transfer_kraken_hnd", &multi_layer_kv_transfer_kraken_hnd);
+  m.def("multi_layer_kv_transfer_kraken_nhd", &multi_layer_kv_transfer_kraken_nhd);
   m.def("single_layer_kv_transfer", &single_layer_kv_transfer);
   m.def("load_and_reshape_flash", &load_and_reshape_flash);
   m.def("reshape_and_cache_back_flash", &reshape_and_cache_back_flash);

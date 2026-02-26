@@ -10,7 +10,10 @@ import threading
 
 # Third Party
 import cpuinfo
-import pkg_resources
+try:
+    import pkg_resources
+except ImportError:
+    pkg_resources = None
 import psutil
 import requests
 import torch
@@ -232,11 +235,12 @@ class UsageContext:
                 for line in f:
                     if "docker" in line:
                         return "DOCKER"
-        try:
-            _ = pkg_resources.get_distribution("LMCache")
-            return "PIP"
-        except pkg_resources.DistributionNotFound:
-            pass
+        if pkg_resources is not None:
+            try:
+                _ = pkg_resources.get_distribution("LMCache")
+                return "PIP"
+            except pkg_resources.DistributionNotFound:
+                pass
         try:
             result = subprocess.run(
                 ["conda", "list", "LMCache"], capture_output=True, text=True

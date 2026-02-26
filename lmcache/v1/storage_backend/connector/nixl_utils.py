@@ -45,6 +45,11 @@ class NixlConfig:
     buffer_size: int
     buffer_device: str
     enable_gc: bool
+    backends: list = None  # NIXL backends: ['UCX'], ['GDS'], etc.
+
+    def __post_init__(self):
+        if self.backends is None:
+            self.backends = ['UCX']  # UCX with IB (rc_mlx5)
 
     @staticmethod
     def from_cache_engine_config(

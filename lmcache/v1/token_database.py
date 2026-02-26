@@ -74,6 +74,7 @@ class TokenDatabase(metaclass=abc.ABCMeta):
         hashes: Optional[List[int]] = None,
         offsets: Optional[List[int]] = None,
         mask: Optional[torch.Tensor] = None,
+        num_falses: Optional[int] = None,
         make_key: bool = True,
     ) -> Iterable[Tuple[int, int, Union[CacheEngineKey, int]]]:
         """Process the tokens and return the corresponding cache engine keys.
@@ -199,6 +200,7 @@ class ChunkedTokenDatabase(TokenDatabase):
         hashes: Optional[List[int]] = None,
         offsets: Optional[List[int]] = None,
         mask: Optional[torch.Tensor] = None,
+        num_falses: Optional[int] = None,
         make_key: bool = True,
     ) -> Iterable[Tuple[int, int, Union[CacheEngineKey, int]]]:
         """Process the tokens/hashes and return the corresponding cache engine keys.
@@ -226,7 +228,9 @@ class ChunkedTokenDatabase(TokenDatabase):
         :raises: ValueError if the number of Falses in the mask is not a
             multiple of the chunk size.
         """
-        if mask is not None:
+        if num_falses is not None:
+            num_falses = num_falses
+        elif mask is not None:
             num_falses = mask.numel() - mask.long().sum().item()
         else:
             num_falses = 0
@@ -313,6 +317,7 @@ class SegmentTokenDatabase(TokenDatabase):
         hashes: Optional[List[int]] = None,
         offsets: Optional[List[int]] = None,
         mask: Optional[torch.Tensor] = None,
+        num_falses: Optional[int] = None,
         make_key: bool = True,
     ) -> Iterable[Tuple[int, int, Union[CacheEngineKey, int]]]:
         """Process the tokens and return the corresponding cache engine keys.
@@ -334,7 +339,9 @@ class SegmentTokenDatabase(TokenDatabase):
         assert isinstance(tokens, torch.Tensor), (
             "Only tokens in tensor format are supported for now."
         )
-        if mask is not None:
+        if num_falses is not None:
+            num_falses = num_falses
+        elif mask is not None:
             num_falses = mask.numel() - mask.long().sum().item()
         else:
             num_falses = 0

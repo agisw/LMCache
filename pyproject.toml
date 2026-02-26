@@ -10,12 +10,10 @@ requires = [
     "wheel",
 ]
 build-backend = "setuptools.build_meta"
-
 [project]
 name = "lmcache"
 authors = [{name = "LMCache Team", email = "lmcacheteam@gmail.com"}]
-license = "Apache-2.0"
-license-files = ["LICENSE"]
+license = { text = "Apache-2.0" }
 readme = "README.md"
 description = "A LLM serving engine extension to reduce TTFT and increase throughput, especially under long-context scenarios."
 classifiers = [
@@ -31,33 +29,26 @@ classifiers = [
 ]
 requires-python = ">=3.10,<3.13"
 dynamic = ["dependencies", "version"]
-
 [project.scripts]
 lmcache_v0_server="lmcache.server.__main__:main"
 lmcache_server="lmcache.v1.server.__main__:main"
 lmcache_controller="lmcache.v1.api_server.__main__:main"
-
 [project.urls]
 homepage = "https://docs.lmcache.ai"
 source = "https://github.com/LMCache/LMCache"
 issues = "https://github.com/LMCache/LMCache"
-
 [tool.setuptools_scm]
 version_file = "lmcache/_version.py"
 # do not include +gREV local version, required for Test PyPI upload
 local_scheme = "no-local-version"
-
 [tool.setuptools.dynamic]
 dependencies = { file = ["requirements/common.txt"] }
-
 [tool.setuptools.packages.find]
 where = [""]
 include = ["lmcache", "lmcache*"]
-
 [tool.ruff]
 # same as Black's default line length
 line-length = 88
-
 [tool.ruff.lint]
 select = [
     # pycodestyle
@@ -85,7 +76,6 @@ ignore = [
     # f-string format
     "UP032",
 ]
-
 [tool.ruff.lint.isort]
 # same as .isort.cfg
 from-first = true
@@ -95,10 +85,8 @@ from-first = true
 # import-heading-thirdparty=Third Party
 # import-heading-firstparty=First Party
 # import-heading-localfolder=Local
-
 [tool.mypy]
 modules = ["lmcache", "tests"]
-
 # TODO: tighten MyPy checks by enabling these checks over time.
 disable_error_code = [
     "annotation-unchecked",
@@ -113,23 +101,18 @@ disable_error_code = [
     "call-overload",
     "misc",
 ]
-
 ignore_missing_imports = true
 explicit_package_bases = true
-
 # TODO: tighten MyPy checks by enabling these checks over time.
 check_untyped_defs = false
 disallow_incomplete_defs = false
 disallow_untyped_defs = false
 disallow_untyped_calls = false
 warn_return_any = false
-
 follow_imports = "silent"
-
 [tool.cibuildwheel]
 build = "cp3*-manylinux_x86_64"
 skip = "pp*"
-
 # see https://developer.nvidia.com/cuda-gpus for compute capabilities
 # "CUDA-Enabled Datacenter Products"
 # 7.0: V100
@@ -139,11 +122,9 @@ skip = "pp*"
 # 8.9: L4, L40, L40S
 # 9.0: H100
 environment = {TORCH_CUDA_ARCH_LIST = "7.0;7.5;8.0;8.6;8.9;9.0"}
-
 # Use the PyTorch manylinux image version '2_28' that contains CUDA 12.8
 # and torch 2.7 supports (https://pypi.org/project/torch/2.7.0/#files)
 manylinux-x86_64-image = "docker.io/pytorch/manylinux2_28-builder:cuda12.8"
-
 [tool.cibuildwheel.linux]
 repair-wheel-command = """
 auditwheel repair \

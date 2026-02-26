@@ -60,9 +60,15 @@ def hipify_wrapper() -> None:
 
 def cuda_extension() -> tuple[list, dict]:
     # Third Party
+    import torch
     from torch.utils import cpp_extension  # Import here
 
     print("Building CUDA extensions")
+
+    # Detect PyTorch ABI and use the same for LMCache
+    use_cxx11_abi = torch._C._GLIBCXX_USE_CXX11_ABI
+    abi_flag = f"-D_GLIBCXX_USE_CXX11_ABI={1 if use_cxx11_abi else 0}"
+    print(f"Using CXX11 ABI: {use_cxx11_abi} ({abi_flag})")
 
     cuda_sources = [
         "csrc/pybind.cpp",
@@ -77,8 +83,8 @@ def cuda_extension() -> tuple[list, dict]:
             "lmcache.c_ops",
             sources=cuda_sources,
             extra_compile_args={
-                "cxx": ["-D_GLIBCXX_USE_CXX11_ABI=0"],
-                "nvcc": ["-D_GLIBCXX_USE_CXX11_ABI=0"],
+                "cxx": [abi_flag],
+                "nvcc": [abi_flag],
             },
         ),
     ]

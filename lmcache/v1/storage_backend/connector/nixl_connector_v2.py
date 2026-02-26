@@ -8,7 +8,7 @@ import time
 import uuid
 
 # Third Party
-from nixl._api import nixl_agent
+from nixl._api import nixl_agent, nixl_agent_config
 import msgpack
 import torch
 import zmq
@@ -183,7 +183,7 @@ class NixlRequest:
 
     @staticmethod
     def deserialize(s: bytes) -> "NixlRequest":
-        return msgpack.unpackb(s, object_hook=NixlRequest.decode_custom)
+        return msgpack.unpackb(s, object_hook=NixlRequest.decode_custom, raw=False)
 
 
 class NixlPipe:
@@ -221,10 +221,16 @@ class NixlPipe:
                 f"Buffer size must be a multiple of {NixlPipe.TRANSFER_BUFFER_SIZE}"
             )
 
-        torch.cuda.set_device(nixl_config.buffer_device)
+        buffer_device = str(nixl_config.buffer_device)
+        self._buffer_device = buffer_device
+        if buffer_device.startswith("cuda"):
+            torch.cuda.set_device(buffer_device)
+            alloc_device = buffer_device
+        else:
+            alloc_device = "cpu"
         self._buffer = torch.empty(
             nixl_config.buffer_size,
-            device=nixl_config.buffer_device,
+            device=alloc_device,
             dtype=torch.uint8,
         )
 
@@ -235,7 +241,14 @@ class NixlPipe:
         # allocator (should be initialized after self._buffer)
         self._allocator = NixlBufferAllocator(self)
 
-        self._agent = nixl_agent(str(nixl_config.role) + str(nixl_config.buffer_device))
+        # Create agent config with specified backends
+        agent_config = nixl_agent_config()
+        agent_config.backends = (
+            nixl_config.backends if nixl_config.backends else ["UCX"]
+        )
+        self._agent = nixl_agent(
+            str(nixl_config.role) + str(nixl_config.buffer_device), agent_config
+        )
         self._reg_descs = self._agent.register_memory(self._transfer_buffers)
         self._local_xfer_descs = self._reg_descs.trim()
         self._remote_xfer_descs = None
@@ -434,17 +447,48 @@ class NixlPipe:
         """Blocking until the current transfer is finished"""
         assert self._uuid is not None, "The receiver side is not initialized properly"
         message = uuid_to_message(self._uuid)
-        while True:
-            if self._agent.check_remote_xfer_done(
-                self.peer_name, message.encode("utf-8")
-            ):
-                logger.debug(
-                    "Transfer for UUID '%s' completed on the remote side (%s)",
-                    self._uuid,
-                    self.peer_name,
-                )
-                break
-            time.sleep(0.001)
+        if not str(self._buffer_device).startswith("cuda"):
+            deadline = time.time() + 10.0
+            while True:
+                if self._agent.check_remote_xfer_done(
+                    self.peer_name, message.encode("utf-8")
+                ):
+                    logger.debug(
+                        "Transfer for UUID '%s' completed on the remote side (%s)",
+                        self._uuid,
+                        self.peer_name,
+                    )
+                    return
+                notifs = self._agent.get_new_notifs()
+                if self.peer_name in notifs:
+                    for notif in notifs[self.peer_name]:
+                        if notif.decode("utf-8") == message:
+                            logger.debug(
+                                "Transfer for UUID '%s' completed on the remote side (%s)",
+                                self._uuid,
+                                self.peer_name,
+                            )
+                            return
+                if time.time() > deadline:
+                    logger.warning(
+                        "Timeout waiting for NIXL transfer UUID '%s' from %s; proceeding",
+                        self._uuid,
+                        self.peer_name,
+                    )
+                    return
+                time.sleep(0.001)
+        else:
+            while True:
+                if self._agent.check_remote_xfer_done(
+                    self.peer_name, message.encode("utf-8")
+                ):
+                    logger.debug(
+                        "Transfer for UUID '%s' completed on the remote side (%s)",
+                        self._uuid,
+                        self.peer_name,
+                    )
+                    break
+                time.sleep(0.001)
 
     def ack_receive(self):
         """Send an acknowledgment to the remote peer indicating that
@@ -700,7 +744,18 @@ class NixlReceiver:
         while num_received_object < len(keys):
             pipe.wait_read()
             objs_read = pipe.read_buffer(metadatas[offset:])
+            logger.info(
+                "NIXL recv: sender_id=%s objs_read=%d keys=%d",
+                sender_id.decode(),
+                len(objs_read),
+                len(keys),
+            )
 
+            logger.info(
+                "NIXL recv: observers=%d sender_id=%s",
+                len(self._observers),
+                sender_id.decode(),
+            )
             # Notify the observers
             start = time.perf_counter()
             for observer in self._observers:
@@ -740,15 +795,25 @@ class NixlReceiver:
 
                 # New sender connection
                 if sender_id not in self._sender_pipes:
+                    logger.info(
+                        "NIXL recv: init sender_id=%s msg_len=%d",
+                        sender_id.decode(),
+                        len(msg),
+                    )
                     # Now, msg should be the sender metadata
                     # Initialize a new pipe for this sender
                     self._initialize_pipe_for_sender(sender_id, msg)
                     logger.info(f"New sender connected with ID: {sender_id.decode()}")
                     continue
 
+                logger.info(
+                    "NIXL recv: request sender_id=%s msg_len=%d",
+                    sender_id.decode(),
+                    len(msg),
+                )
                 request = NixlRequest.deserialize(msg)
-                logger.debug(
-                    "Received request with %d keys from sender %s",
+                logger.info(
+                    "NIXL recv: keys=%d sender_id=%s",
                     len(request.keys),
                     sender_id.decode(),
                 )

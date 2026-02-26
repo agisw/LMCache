@@ -179,7 +179,12 @@ class LMCacheEngine:
             multiple of the chunk size.
         """
 
-        if mask is not None:
+        num_to_store_tokens = kwargs.get("num_to_store_tokens", None)
+        num_falses = kwargs.get("num_falses", None)
+        
+        if num_to_store_tokens is not None:
+            num_to_store_tokens = num_to_store_tokens
+        elif mask is not None:
             num_to_store_tokens = torch.sum(mask).item()
         elif tokens is not None:
             num_to_store_tokens = len(tokens)
@@ -207,7 +212,7 @@ class LMCacheEngine:
         t = time.perf_counter()
 
         for start, end, key in self.token_database.process_tokens(
-            tokens, hashes, offsets, mask
+            tokens, hashes, offsets, mask, num_falses
         ):
             assert isinstance(key, CacheEngineKey)
             # Allocate the memory object
